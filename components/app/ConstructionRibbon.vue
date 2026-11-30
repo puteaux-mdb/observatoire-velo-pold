@@ -7,6 +7,7 @@
   <div class="construction-corner" aria-label="Site en construction">
     <NuxtLink :to="config.assoLink || '/#associations'" class="construction-band">
       <span class="construction-title">🚧 Site en construction</span>
+      <span class="construction-note">Données pas encore à jour</span>
       <span class="construction-cta">Adhérez pour des pistes continues et sûres →</span>
     </NuxtLink>
   </div>
@@ -31,7 +32,7 @@ const { config } = useConfig();
   pointer-events: auto;
   position: absolute;
   right: -125px;
-  bottom: 104px;
+  bottom: 96px;
   width: 520px;
   transform: rotate(-45deg);
   display: flex;
@@ -58,6 +59,11 @@ const { config } = useConfig();
   letter-spacing: 0.02em;
   line-height: 1.2;
 }
+.construction-note {
+  font-size: 12px;
+  font-style: italic;
+  line-height: 1.2;
+}
 .construction-cta {
   font-size: 13px;
   font-weight: 600;
@@ -70,12 +76,15 @@ const { config } = useConfig();
   }
   .construction-band {
     right: -85px;
-    bottom: 82px;
+    bottom: 76px;
     width: 380px;
     padding: 6px 0 5px;
   }
   .construction-title {
     font-size: 13px;
+  }
+  .construction-note {
+    font-size: 10px;
   }
   .construction-cta {
     font-size: 10.5px;
