@@ -324,15 +324,15 @@ let baroLoaded = false;
 const baroRenderer = L.canvas({padding:.5});
 async function loadBaro(){
   const fc = await (await fetch("barometre-2025.geojson")).json();
-  fc.features.filter(f=>f.properties.kind==="cluster").forEach(f=>{
-    L.geoJSON(f,{bubblingMouseEvents:false,style:{color:"#7a1010",weight:2,fillColor:"#d62828",fillOpacity:.25,dashArray:"3 4"}})
-      .bindPopup(`<b>Baromètre 2025</b><br>Zone de concentration : ${esc(f.properties.nb)} signalements`)
-      .addTo(baroLayer);
-  });
   fc.features.filter(f=>f.properties.kind==="point").forEach(f=>{
     const [lng,lat]=f.geometry.coordinates, d=f.properties.description;
-    L.circleMarker([lat,lng],{renderer:baroRenderer,bubblingMouseEvents:false,radius:5,color:"#fff",weight:1,fillColor:"#7a1010",fillOpacity:.85})
+    L.circleMarker([lat,lng],{renderer:baroRenderer,bubblingMouseEvents:false,radius:3,stroke:false,fillColor:"#7a1010",fillOpacity:.35})
       .bindPopup(`<b>Baromètre 2025</b><br>Point noir signalé`+(d?`<br><i>« ${esc(d)} »</i>`:""))
+      .addTo(baroLayer);
+  });
+  fc.features.filter(f=>f.properties.kind==="cluster").forEach(f=>{
+    L.geoJSON(f,{bubblingMouseEvents:false,style:{color:"#b00000",weight:4,fillColor:"#ff1a1a",fillOpacity:.45}})
+      .bindPopup(`<b>Baromètre 2025</b><br>Zone de concentration : ${esc(f.properties.nb)} signalements`)
       .addTo(baroLayer);
   });
   baroLoaded = true;
