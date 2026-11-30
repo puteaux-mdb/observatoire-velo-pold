@@ -380,7 +380,7 @@
         "Rueil-Malmaison"
       ],
       "logo": "/associations/rueil-a-velo.png",
-      "link": ""
+      "link": "https://www.helloasso.com/associations/rueil-a-velo"
     },
     {
       "name": "MDB Saint-Cloud – Garches",
@@ -389,7 +389,7 @@
         "Garches"
       ],
       "logo": "/associations/mdb-saint-cloud-garches.png",
-      "link": ""
+      "link": "https://mdb-idf.org"
     },
     {
       "name": "Cyclonade – Suresnes à vélo",
@@ -397,7 +397,7 @@
         "Suresnes"
       ],
       "logo": "/associations/cyclonade-suresnes.png",
-      "link": ""
+      "link": "https://cyclonade.org"
     },
     {
       "name": "MDB Puteaux",
@@ -405,7 +405,7 @@
         "Puteaux"
       ],
       "logo": "/associations/mdb-puteaux.png",
-      "link": ""
+      "link": "https://mdb-idf.org"
     },
     {
       "name": "MDB Courbevoie",
@@ -413,7 +413,7 @@
         "Courbevoie"
       ],
       "logo": "/associations/mdb-courbevoie.png",
-      "link": ""
+      "link": "https://mdb-idf.org"
     },
     {
       "name": "MDB La Garenne-Colombes",
@@ -421,7 +421,7 @@
         "La Garenne-Colombes"
       ],
       "logo": "/associations/mdb.png",
-      "link": "",
+      "link": "https://mdb-idf.org",
       "enCreation": true
     },
     {
@@ -430,7 +430,7 @@
         "Neuilly-sur-Seine"
       ],
       "logo": "/associations/mdb-neuilly-a-velo.png",
-      "link": ""
+      "link": "https://mdb-idf.org"
     },
     {
       "name": "MDB Vélo à Levallois",
@@ -438,7 +438,7 @@
         "Levallois-Perret"
       ],
       "logo": "/associations/mdb-velo-a-levallois.png",
-      "link": ""
+      "link": "https://mdb-idf.org"
     },
     {
       "name": "Paris en Selle Levallois",
@@ -446,7 +446,7 @@
         "Levallois-Perret"
       ],
       "logo": "/associations/paris-en-selle-levallois.png",
-      "link": ""
+      "link": "https://mdb-idf.org"
     },
     {
       "name": "MDB Vaucresson",
@@ -454,7 +454,7 @@
         "Vaucresson"
       ],
       "logo": "/associations/mdb.png",
-      "link": "",
+      "link": "https://mdb-idf.org",
       "enCreation": true
     }
   ],
