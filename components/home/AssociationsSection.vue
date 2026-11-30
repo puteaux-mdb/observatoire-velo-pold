@@ -11,7 +11,18 @@
           s'obtiennent, rue par rue, face aux élus. Et un élu écoute une association qui compte des centaines
           d'adhérents. <strong>Chaque adhésion pèse.</strong>
         </p>
-        <p class="mt-3 max-w-2xl text-lg font-semibold text-lvv-blue-600">
+        <div ref="counterEl" class="mt-8 w-full max-w-xl rounded-2xl bg-lvv-blue-600 px-6 py-6 text-white shadow-lg">
+          <p class="text-sm font-semibold uppercase tracking-wide text-yellow-300">Grâce à vous et à vos adhésions</p>
+          <p
+            class="counter-value mt-1 font-extrabold tabular-nums leading-none"
+            :class="{ 'counter-flash': done }"
+            aria-live="polite"
+          >
+            {{ display }}
+          </p>
+          <p class="mt-2 text-base text-indigo-100">de pistes cyclables aménagées</p>
+        </div>
+        <p class="mt-6 max-w-2xl text-lg font-semibold text-lvv-blue-600">
           👇 Choisissez l'association de votre ville et adhérez.
         </p>
         <p class="mt-3 max-w-2xl text-sm text-gray-500">
@@ -56,4 +67,81 @@
 <script setup lang="ts">
 const { config } = useConfig();
 const assetUrl = useAssetUrl();
+
+// Compteur « grâce à vous » : défile de 0 m jusqu'au total, puis clignote.
+// Mettre à jour ce total quand de nouveaux aménagements sont obtenus.
+const TOTAL_METRES = 6300;
+const DUREE_MS = 2600;
+
+const counterEl = ref<HTMLElement | null>(null);
+const metres = ref(0);
+const done = ref(false);
+
+const fmt = (n: number, d: number) => n.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const display = computed(() => (metres.value < 1000 ? `${fmt(Math.round(metres.value), 0)} m` : `${fmt(metres.value / 1000, 1)} km`));
+
+function run() {
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) {
+    metres.value = TOTAL_METRES;
+    done.value = true;
+    return;
+  }
+  done.value = false;
+  const start = performance.now();
+  const step = (now: number) => {
+    const t = Math.min(1, (now - start) / DUREE_MS);
+    // départ lent (on voit défiler les mètres), puis accélération vers les kilomètres
+    const eased = t < 1 ? t * t * t * (t * (6 * t - 15) + 10) : 1;
+    metres.value = TOTAL_METRES * eased;
+    if (t < 1) requestAnimationFrame(step);
+    else done.value = true;
+  };
+  requestAnimationFrame(step);
+}
+
+let observer: IntersectionObserver | null = null;
+onMounted(() => {
+  if (!counterEl.value || !('IntersectionObserver' in window)) {
+    metres.value = TOTAL_METRES;
+    done.value = true;
+    return;
+  }
+  observer = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        run();
+        observer?.disconnect();
+      }
+    },
+    { threshold: 0.6 },
+  );
+  observer.observe(counterEl.value);
+});
+onBeforeUnmount(() => observer?.disconnect());
 </script>
+
+<style scoped>
+.counter-value {
+  font-size: clamp(3rem, 12vw, 4.5rem);
+}
+.counter-flash {
+  animation: counter-flash 0.45s ease-in-out 3;
+}
+@keyframes counter-flash {
+  0%,
+  100% {
+    color: #fff;
+    transform: scale(1);
+  }
+  50% {
+    color: #fde047;
+    transform: scale(1.08);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .counter-flash {
+    animation: none;
+  }
+}
+</style>
