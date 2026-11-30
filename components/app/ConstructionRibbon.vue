@@ -7,7 +7,7 @@
   <div class="construction-corner" aria-label="Site en construction">
     <NuxtLink :to="config.assoLink || '/#associations'" class="construction-band">
       <span class="construction-title">🚧 Site en construction</span>
-      <span class="construction-cta">Soutenez le site et les aménagements cyclables →</span>
+      <span class="construction-cta">Adhérez pour des pistes continues et sûres →</span>
     </NuxtLink>
   </div>
 </template>

@@ -3,11 +3,19 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex flex-col items-center text-center">
         <img :src="assetUrl(config.assoLogoUrl)" :alt="`logo ${config.assoName}`" class="h-28 w-auto" />
-        <h2 class="mt-4 text-3xl leading-8 font-extrabold tracking-tight text-gray-900 sm:text-4xl">
-          Les associations du collectif
+        <h2 class="mt-4 text-3xl leading-tight font-extrabold tracking-tight text-gray-900 sm:text-4xl text-balance">
+          Les pistes cyclables, c'est vous qui les faites. En adhérant.
         </h2>
-        <p class="mt-3 max-w-2xl text-lg text-gray-500">
-          Cet observatoire est tenu par les associations vélo du {{ config.assoName }}.
+        <p class="mt-4 max-w-2xl text-lg text-gray-700">
+          Des pistes cyclables <strong>continues et sécurisées</strong> ne tombent pas du ciel&nbsp;: elles
+          s'obtiennent, rue par rue, face aux élus. Et un élu écoute une association qui compte des centaines
+          d'adhérents. <strong>Chaque adhésion pèse.</strong>
+        </p>
+        <p class="mt-3 max-w-2xl text-lg font-semibold text-lvv-blue-600">
+          👇 Choisissez l'association de votre ville et adhérez.
+        </p>
+        <p class="mt-3 max-w-2xl text-sm text-gray-500">
+          Cet observatoire est tenu bénévolement par les associations vélo du {{ config.assoName }}.
         </p>
       </div>
       <ul class="mt-10 grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4">
