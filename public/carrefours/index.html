@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Carrefours dangereux à vélo – Paris La Défense</title>
+<link rel="icon" href="../favicon-32.png">
+<meta name="description" content="Signalez en un clic les carrefours dangereux pour les cyclistes à Paris La Défense.">
+<meta name="theme-color" content="#0f5132">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root{
+    --danger:#d62828; --gene:#f77f00; --bien:#2a9d8f; --ink:#1b1f24; --muted:#5c6670;
+    --bg:#ffffff; --line:#e3e6ea; --brand:#0f5132;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink)}
+  #map{position:fixed;inset:0}
+  header{
+    position:fixed;top:0;left:0;right:0;z-index:1000;
+    padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;
+    background:linear-gradient(#fff 70%,rgba(255,255,255,0));
+    pointer-events:none;
+  }
+  header h1{margin:0;font-size:17px;line-height:1.2}
+  header p{margin:4px 0 0;font-size:13px;color:var(--muted)}
+  .fab{
+    position:fixed;z-index:1000;right:12px;border:0;border-radius:999px;
+    background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.2);font-size:14px;font-weight:600;
+    padding:12px 14px;min-height:46px;cursor:pointer;
+  }
+  #btnLocate{bottom:calc(env(safe-area-inset-bottom) + 84px)}
+  #btnOthers{bottom:calc(env(safe-area-inset-bottom) + 140px);display:none}
+  #hint{
+    position:fixed;z-index:999;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 14px);
+    background:var(--brand);color:#fff;border-radius:14px;padding:14px 16px;font-size:15px;font-weight:600;
+    text-align:center;box-shadow:0 2px 12px rgba(0,0,0,.25)
+  }
+  /* Bottom sheet */
+  #sheet{
+    position:fixed;z-index:1100;left:0;right:0;bottom:0;background:var(--bg);
+    border-radius:18px 18px 0 0;box-shadow:0 -4px 24px rgba(0,0,0,.25);
+    padding:10px 16px calc(env(safe-area-inset-bottom) + 16px);
+    transform:translateY(110%);transition:transform .25s ease;max-height:82vh;overflow:auto
+  }
+  #sheet.open{transform:none}
+  .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+  .row{display:flex;gap:8px}
+  .type{
+    flex:1;border:2px solid var(--line);background:#fff;border-radius:12px;padding:12px 4px;
+    font-size:14px;font-weight:700;cursor:pointer;min-height:64px
+  }
+  .type span{display:block;font-size:22px}
+  .type[aria-pressed=true][data-v=danger]{border-color:var(--danger);background:#fdecec}
+  .type[aria-pressed=true][data-v=gene]{border-color:var(--gene);background:#fff3e6}
+  .type[aria-pressed=true][data-v=bien]{border-color:var(--bien);background:#e8f6f4}
+  h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:16px 0 8px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{
+    border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:9px 12px;font-size:14px;cursor:pointer
+  }
+  .chip[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+  textarea{
+    width:100%;border:1.5px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:16px;resize:vertical;min-height:70px
+  }
+  .actions{display:flex;gap:10px;margin-top:16px}
+  .btn{flex:1;border:0;border-radius:12px;padding:15px;font-size:16px;font-weight:700;cursor:pointer}
+  .btn.primary{background:var(--brand);color:#fff}
+  .btn.primary:disabled{opacity:.4}
+  .btn.ghost{background:#f1f3f5;color:var(--ink);flex:0 0 auto;padding:15px 18px}
+  .hp{position:absolute;left:-9999px}
+  #toast{
+    position:fixed;z-index:1200;left:50%;top:calc(env(safe-area-inset-top) + 70px);transform:translateX(-50%);
+    background:var(--ink);color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;display:none;max-width:90vw;text-align:center
+  }
+  .leaflet-popup-content{font-size:14px}
+  .pin{border-radius:50%;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.4)}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<header>
+  <h1>🚲 Carrefours à vélo – Paris La Défense</h1>
+  <p>Touchez la carte là où c'est dangereux (ou là où c'est bien fait).</p>
+  <p style="pointer-events:auto"><a href="../" style="color:#0f5132;font-weight:600">← Observatoire vélo POLD</a></p>
+</header>
+
+<button class="fab" id="btnOthers" type="button">👀 Voir les autres signalements</button>
+<button class="fab" id="btnLocate" type="button">📍 Je suis ici</button>
+<div id="hint">👆 Touchez la carte pour placer un point</div>
+
+<form id="sheet" autocomplete="off">
+  <div class="grab"></div>
+  <div class="row" role="group" aria-label="Type">
+    <button type="button" class="type" data-v="danger" aria-pressed="false"><span>🔴</span>Dangereux</button>
+    <button type="button" class="type" data-v="gene" aria-pressed="false"><span>🟠</span>Gênant</button>
+    <button type="button" class="type" data-v="bien" aria-pressed="false"><span>🟢</span>J'aime</button>
+  </div>
+
+  <h2>Pourquoi ? <small style="text-transform:none;letter-spacing:0">(facultatif)</small></h2>
+  <div class="chips" id="tags"></div>
+
+  <h2>Un commentaire ? <small style="text-transform:none;letter-spacing:0">(facultatif)</small></h2>
+  <textarea id="comment" maxlength="500" placeholder="Ex. : tourne-à-droite des bus, je me fais frôler"></textarea>
+
+  <h2>Vous êtes… <small style="text-transform:none;letter-spacing:0">(facultatif)</small></h2>
+  <div class="chips" id="profil"></div>
+
+  <input class="hp" id="website" tabindex="-1" aria-hidden="true">
+  <div class="actions">
+    <button type="button" class="btn ghost" id="btnCancel">Annuler</button>
+    <button type="submit" class="btn primary" id="btnSend" disabled>Envoyer</button>
+  </div>
+</form>
+
+<div id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* ============ CONFIGURATION ============ */
+// Collez ici l'URL de votre Web App Google Apps Script (voir README).
+// Laissée vide = mode démo (les points restent sur l'appareil).
+const ENDPOINT = "";
+
+// Afficher les points des autres : "after" (après sa propre contribution — recommandé),
+// "always" (toujours visibles) ou "never" (jamais : collecte à l'aveugle).
+const SHOW_OTHERS = "after";
+
+// Zone : Paris La Défense et ses abords (Puteaux, Courbevoie, Nanterre, La Garenne).
+const CENTER = [48.8915, 2.2400];
+const BOUNDS = [[48.872, 2.205], [48.910, 2.275]];
+
+const TAGS = {
+  danger: ["Carrefour mal conçu","Voitures trop rapides","Angle mort / tourne-à-droite","Piste qui s'arrête net","Mauvaise visibilité","Feu inadapté","Stationnement sur la piste","Trémie / bretelle"],
+  gene:   ["Piste qui s'arrête net","Détour imposé","Revêtement abîmé","Conflit avec piétons","Feu trop long","Signalisation confuse"],
+  bien:   ["Aménagement sécurisant","Continuité cyclable","Bonne signalisation","Carrefour apaisé","Stationnement vélo"]
+};
+const PROFILS = ["Habitant·e","Salarié·e à La Défense","Étudiant·e","Membre d'une asso vélo","De passage"];
+const COLORS = {danger:"#d62828", gene:"#f77f00", bien:"#2a9d8f"};
+const LABELS = {danger:"Dangereux", gene:"Gênant", bien:"J'aime"};
+
+/* ============ CARTE ============ */
+const map = L.map("map",{
+  zoomControl:false, maxBounds:L.latLngBounds(BOUNDS).pad(0.15), minZoom:14, maxZoom:19
+}).setView(CENTER,15);
+L.tileLayer("https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",{
+  maxZoom:19, attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+}).addTo(map);
+L.rectangle(BOUNDS,{color:"#0f5132",weight:1,dashArray:"4 6",fill:false,interactive:false}).addTo(map);
+
+const othersLayer = L.layerGroup();
+let draft = null, state = {type:null, tags:new Set(), profil:null};
+
+const pinIcon = c => L.divIcon({className:"", html:`<div class="pin" style="width:22px;height:22px;background:${c}"></div>`, iconSize:[22,22], iconAnchor:[11,11]});
+
+/* ============ FORMULAIRE ============ */
+const $ = s => document.querySelector(s);
+const sheet = $("#sheet");
+
+function chips(container, items, multi, onChange){
+  container.innerHTML = "";
+  items.forEach(t=>{
+    const b = document.createElement("button");
+    b.type="button"; b.className="chip"; b.textContent=t; b.setAttribute("aria-pressed","false");
+    b.onclick=()=>{
+      if(!multi) container.querySelectorAll(".chip").forEach(x=>x!==b&&x.setAttribute("aria-pressed","false"));
+      const on = b.getAttribute("aria-pressed")!=="true";
+      b.setAttribute("aria-pressed", on); onChange(t,on);
+    };
+    container.appendChild(b);
+  });
+}
+chips($("#profil"), PROFILS, false, (t,on)=> state.profil = on ? t : null);
+
+document.querySelectorAll(".type").forEach(b=> b.onclick=()=>{
+  document.querySelectorAll(".type").forEach(x=>x.setAttribute("aria-pressed", x===b));
+  state.type=b.dataset.v; state.tags.clear();
+  chips($("#tags"), TAGS[state.type], true, (t,on)=> on?state.tags.add(t):state.tags.delete(t));
+  if(draft) draft.setIcon(pinIcon(COLORS[state.type]));
+  $("#btnSend").disabled=false;
+});
+
+function openSheet(latlng){
+  if(draft) draft.setLatLng(latlng);
+  else { draft = L.marker(latlng,{icon:pinIcon("#1b1f24"),draggable:true}).addTo(map); }
+  if(state.type) draft.setIcon(pinIcon(COLORS[state.type]));
+  map.panTo(latlng,{animate:true});
+  sheet.classList.add("open"); $("#hint").style.display="none";
+}
+function closeSheet(reset){
+  sheet.classList.remove("open"); $("#hint").style.display="";
+  if(reset){
+    if(draft){ map.removeLayer(draft); draft=null; }
+    state={type:null,tags:new Set(),profil:state.profil};
+    document.querySelectorAll(".type").forEach(x=>x.setAttribute("aria-pressed","false"));
+    $("#tags").innerHTML=""; $("#comment").value=""; $("#btnSend").disabled=true;
+  }
+}
+
+map.on("click", e=>{
+  if(!L.latLngBounds(BOUNDS).contains(e.latlng)){ toast("Hors de la zone Paris La Défense"); return; }
+  openSheet(e.latlng);
+});
+$("#btnCancel").onclick=()=>closeSheet(true);
+
+$("#btnLocate").onclick=()=>{
+  if(!navigator.geolocation) return toast("Géolocalisation indisponible");
+  toast("Recherche de votre position…");
+  navigator.geolocation.getCurrentPosition(p=>{
+    const ll=L.latLng(p.coords.latitude,p.coords.longitude);
+    if(!L.latLngBounds(BOUNDS).pad(0.15).contains(ll)) return toast("Vous êtes hors de la zone");
+    map.setView(ll,18); openSheet(ll);
+  },()=>toast("Position refusée ou introuvable"),{enableHighAccuracy:true,timeout:10000});
+};
+
+sheet.onsubmit = async e=>{
+  e.preventDefault();
+  if(!state.type || !draft) return;
+  if($("#website").value) return closeSheet(true); // pot de miel anti-robots
+  const last = +localStorage.getItem("pld_last")||0;
+  if(Date.now()-last < 5000) return toast("Doucement 🙂 réessayez dans quelques secondes");
+
+  const ll = draft.getLatLng();
+  const point = {
+    lat:+ll.lat.toFixed(6), lng:+ll.lng.toFixed(6), type:state.type,
+    tags:[...state.tags].join(" | "), comment:$("#comment").value.trim().slice(0,500),
+    profil:state.profil||"", ts:new Date().toISOString()
+  };
+  $("#btnSend").disabled=true; $("#btnSend").textContent="Envoi…";
+  try{
+    await send(point);
+    localStorage.setItem("pld_last",Date.now());
+    localStorage.setItem("pld_done","1");
+    const mine = JSON.parse(localStorage.getItem("pld_mine")||"[]"); mine.push(point);
+    localStorage.setItem("pld_mine",JSON.stringify(mine));
+    L.marker([point.lat,point.lng],{icon:pinIcon(COLORS[point.type])}).addTo(map)
+      .bindPopup(popup(point,true));
+    closeSheet(true);
+    toast("Merci ! Ajoutez-en d'autres si vous voulez 🙏");
+    unlockOthers();
+  }catch(err){
+    toast("Échec de l'envoi, réessayez"); console.error(err);
+  }finally{ $("#btnSend").textContent="Envoyer"; $("#btnSend").disabled=!state.type; }
+};
+
+/* ============ STOCKAGE ============ */
+async function send(point){
+  if(!ENDPOINT){ // mode démo
+    const all = JSON.parse(localStorage.getItem("pld_demo")||"[]"); all.push(point);
+    localStorage.setItem("pld_demo",JSON.stringify(all)); return;
+  }
+  // text/plain évite la requête CORS "preflight" que Apps Script ne gère pas
+  await fetch(ENDPOINT,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(point)});
+}
+async function loadAll(){
+  if(!ENDPOINT) return JSON.parse(localStorage.getItem("pld_demo")||"[]");
+  const r = await fetch(ENDPOINT+"?t="+Date.now()); return r.json();
+}
+
+/* ============ POINTS DES AUTRES ============ */
+function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function popup(p,mine){
+  return `<b style="color:${COLORS[p.type]}">${LABELS[p.type]||p.type}</b>${mine?" (vous)":""}`+
+    (p.tags?`<br>${esc(p.tags)}`:"")+(p.comment?`<br><i>« ${esc(p.comment)} »</i>`:"");
+}
+let othersShown=false;
+async function showOthers(){
+  try{
+    const pts = await loadAll();
+    othersLayer.clearLayers();
+    pts.forEach(p=> L.circleMarker([p.lat,p.lng],{radius:8,color:"#fff",weight:2,fillColor:COLORS[p.type]||"#666",fillOpacity:.75})
+      .bindPopup(popup(p,false)).addTo(othersLayer));
+    othersLayer.addTo(map); othersShown=true;
+    $("#btnOthers").textContent=`🙈 Masquer (${pts.length} signalements)`;
+  }catch(e){ toast("Impossible de charger les signalements"); }
+}
+$("#btnOthers").onclick=()=>{
+  if(othersShown){ map.removeLayer(othersLayer); othersShown=false; $("#btnOthers").textContent="👀 Voir les autres signalements"; }
+  else showOthers();
+};
+function unlockOthers(){
+  if(SHOW_OTHERS==="never") return;
+  $("#btnOthers").style.display="block";
+}
+if(SHOW_OTHERS==="always"){ unlockOthers(); showOthers(); }
+else if(SHOW_OTHERS==="after" && localStorage.getItem("pld_done")) unlockOthers();
+
+/* ============ DIVERS ============ */
+let tt; function toast(m){ const t=$("#toast"); t.textContent=m; t.style.display="block"; clearTimeout(tt); tt=setTimeout(()=>t.style.display="none",2600); }
+</script>
+</body>
+</html>

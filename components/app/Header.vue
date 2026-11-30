@@ -158,6 +158,13 @@
             Objectifs fixés
           </NuxtLink>
 
+          <a
+            :href="carrefoursLink"
+            class="text-base font-medium text-gray-500 hover:text-lvv-blue-600"
+          >
+            Carrefours dangereux
+          </a>
+
           <!-- Compteurs -->
           <Popover v-if="displayCounters()" v-slot="{ open }" class="relative">
             <PopoverButton
@@ -313,6 +320,13 @@
                   <span class="ml-3 text-base font-medium text-gray-900"> Tableau de bord </span>
                 </NuxtLink>
 
+                <a
+                  :href="carrefoursLink"
+                  class="-m-3 p-3 flex items-center rounded-md hover:bg-gray-50"
+                >
+                  <span class="ml-3 text-base font-medium text-gray-900"> Signaler un carrefour dangereux </span>
+                </a>
+
                 <!-- Compteurs -->
                 <hr v-if="displayCounters()" class="h-px bg-gray-200 border-0" />
 
@@ -386,6 +400,8 @@ const { getVoieCyclablePath } = useUrl();
 const { config, getAssoName, hasFeature, displayCounters } = useConfig();
 const assetUrl = useAssetUrl();
 const barometreVeloLink = config.barometre.link;
+// Carte participative statique (public/carrefours/index.html), hors routeur Nuxt
+const carrefoursLink = assetUrl('/carrefours/');
 
 const isLargeScreen = useMediaQuery('(min-width: 1024px)');
 const isMac = computed(() => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent));
