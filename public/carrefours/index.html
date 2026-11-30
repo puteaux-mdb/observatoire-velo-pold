@@ -82,7 +82,7 @@
 
 <header>
   <h1>🚲 Carrefours à vélo – Paris La Défense</h1>
-  <p>Touchez la carte là où c'est dangereux (ou là où c'est bien fait).</p>
+  <p>Touchez la carte dans la zone verte, là où c'est dangereux (ou bien fait).</p>
   <p style="pointer-events:auto"><a href="../" style="color:#0f5132;font-weight:600">← Observatoire vélo POLD</a></p>
 </header>
 
@@ -128,8 +128,12 @@ const ENDPOINT = "https://script.google.com/macros/s/AKfycbyCvhXLRA-Ch9c7iW-PJ9-
 const SHOW_OTHERS = "after";
 
 // Zone : Paris La Défense et ses abords (Puteaux, Courbevoie, Nanterre, La Garenne).
-const CENTER = [48.8915, 2.2400];
-const BOUNDS = [[48.872, 2.205], [48.910, 2.275]];
+// Périmètre officiel : OIN « La Défense Quartier d'affaires » (décret 2018-665), où PLD aménage et gère
+// l'espace public. Source : DRIEAT, périmètres juridiques des OIN d'Île-de-France (perimetre-pld.geojson).
+// Les signalements sont acceptés dans ce périmètre élargi de 150 m (carrefours du boulevard circulaire).
+const CENTER = [48.8906, 2.2434];
+const BOUNDS = [[48.8818, 2.2279], [48.8992, 2.2590]]; // emprise de la zone de saisie
+const PERIMETRE_URL = "perimetre-pld.geojson";
 
 const TAGS = {
   danger: ["Carrefour mal conçu","Voitures trop rapides","Angle mort / tourne-à-droite","Piste qui s'arrête net","Mauvaise visibilité","Feu inadapté","Stationnement sur la piste","Trémie / bretelle"],
@@ -142,12 +146,30 @@ const LABELS = {danger:"Dangereux", gene:"Gênant", bien:"J'aime"};
 
 /* ============ CARTE ============ */
 const map = L.map("map",{
-  zoomControl:false, maxBounds:L.latLngBounds(BOUNDS).pad(0.15), minZoom:14, maxZoom:19
+  zoomControl:false, maxBounds:L.latLngBounds(BOUNDS).pad(0.6), minZoom:14, maxZoom:19
 }).setView(CENTER,15);
 L.tileLayer("https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png",{
   maxZoom:19, attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
 }).addTo(map);
-L.rectangle(BOUNDS,{color:"#0f5132",weight:1,dashArray:"4 6",fill:false,interactive:false}).addTo(map);
+let zone = null; // anneaux [lng,lat] de la zone de saisie
+fetch(PERIMETRE_URL).then(r=>r.json()).then(fc=>{
+  fc.features.forEach(f=>{
+    const n=f.properties.nom;
+    if(n.startsWith("Zone de saisie")){ zone=f.geometry.type==="Polygon"?[f.geometry.coordinates]:f.geometry.coordinates; return; }
+    const pld=n.startsWith("La Defense");
+    L.geoJSON(f,{interactive:false,style:pld
+      ?{color:"#0f5132",weight:3,fillColor:"#0f5132",fillOpacity:.06}
+      :{color:"#0f5132",weight:1.5,dashArray:"4 6",fill:false,opacity:.6}}).addTo(map);
+  });
+}).catch(()=>{});
+function inRing(pt,ring){ let ins=false; for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+  const [xi,yi]=ring[i],[xj,yj]=ring[j];
+  if(((yi>pt[1])!==(yj>pt[1])) && pt[0]<(xj-xi)*(pt[1]-yi)/(yj-yi)+xi) ins=!ins; } return ins; }
+function inZone(ll){
+  if(!zone) return L.latLngBounds(BOUNDS).contains(ll);
+  const pt=[ll.lng,ll.lat];
+  return zone.some(poly=> inRing(pt,poly[0]) && !poly.slice(1).some(h=>inRing(pt,h)));
+}
 
 const othersLayer = L.layerGroup();
 let draft = null, state = {type:null, tags:new Set(), profil:null};
@@ -199,7 +221,7 @@ function closeSheet(reset){
 }
 
 map.on("click", e=>{
-  if(!L.latLngBounds(BOUNDS).contains(e.latlng)){ toast("Hors de la zone Paris La Défense"); return; }
+  if(!inZone(e.latlng)){ toast("Hors du périmètre Paris La Défense (zone verte)"); return; }
   openSheet(e.latlng);
 });
 $("#btnCancel").onclick=()=>closeSheet(true);
@@ -209,7 +231,7 @@ $("#btnLocate").onclick=()=>{
   toast("Recherche de votre position…");
   navigator.geolocation.getCurrentPosition(p=>{
     const ll=L.latLng(p.coords.latitude,p.coords.longitude);
-    if(!L.latLngBounds(BOUNDS).pad(0.15).contains(ll)) return toast("Vous êtes hors de la zone");
+    if(!inZone(ll)) return toast("Vous êtes hors du périmètre Paris La Défense");
     map.setView(ll,18); openSheet(ll);
   },()=>toast("Position refusée ou introuvable"),{enableHighAccuracy:true,timeout:10000});
 };
