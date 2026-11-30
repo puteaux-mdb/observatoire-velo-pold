@@ -35,6 +35,8 @@
   }
   #btnLocate{bottom:calc(env(safe-area-inset-bottom) + 84px)}
   #btnOthers{bottom:calc(env(safe-area-inset-bottom) + 140px);display:none}
+  #btnBaro{right:auto;left:12px;bottom:calc(env(safe-area-inset-bottom) + 84px)}
+  #btnBaro[aria-pressed=true]{background:#7a1010;color:#fff}
   #hint{
     position:fixed;z-index:999;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 14px);
     background:var(--brand);color:#fff;border-radius:14px;padding:14px 16px;font-size:15px;font-weight:600;
@@ -93,6 +95,7 @@
 
 <button class="fab" id="btnOthers" type="button">👀 Voir les autres signalements</button>
 <button class="fab" id="btnLocate" type="button">📍 Je suis ici</button>
+<button class="fab" id="btnBaro" type="button" aria-pressed="false">📊 Baromètre 2025</button>
 <div id="hint">👆 Touchez la carte pour placer un point</div>
 
 <form id="sheet" autocomplete="off">
@@ -296,7 +299,7 @@ async function showOthers(){
   try{
     const pts = await loadAll();
     othersLayer.clearLayers();
-    pts.forEach(p=> L.circleMarker([p.lat,p.lng],{radius:8,color:"#fff",weight:2,fillColor:COLORS[p.type]||"#666",fillOpacity:.75})
+    pts.forEach(p=> L.circleMarker([p.lat,p.lng],{bubblingMouseEvents:false,radius:8,color:"#fff",weight:2,fillColor:COLORS[p.type]||"#666",fillOpacity:.75})
       .bindPopup(popup(p,false)).addTo(othersLayer));
     othersLayer.addTo(map); othersShown=true;
     $("#btnOthers").textContent=`🙈 Masquer (${pts.length} signalements)`;
@@ -312,6 +315,37 @@ function unlockOthers(){
 }
 if(SHOW_OTHERS==="always"){ unlockOthers(); showOthers(); }
 else if(SHOW_OTHERS==="after" && localStorage.getItem("pld_done")) unlockOthers();
+
+/* ============ BAROMÈTRE 2025 (FUB) ============ */
+// barometre-2025.geojson : points rouges et zones de concentration du Baromètre des villes
+// cyclables 2025, limités à la zone de saisie (OIN La Défense + 150 m). Masqués par défaut.
+const baroLayer = L.layerGroup();
+let baroLoaded = false;
+const baroRenderer = L.canvas({padding:.5});
+async function loadBaro(){
+  const fc = await (await fetch("barometre-2025.geojson")).json();
+  fc.features.filter(f=>f.properties.kind==="cluster").forEach(f=>{
+    L.geoJSON(f,{bubblingMouseEvents:false,style:{color:"#7a1010",weight:2,fillColor:"#d62828",fillOpacity:.25,dashArray:"3 4"}})
+      .bindPopup(`<b>Baromètre 2025</b><br>Zone de concentration : ${esc(f.properties.nb)} signalements`)
+      .addTo(baroLayer);
+  });
+  fc.features.filter(f=>f.properties.kind==="point").forEach(f=>{
+    const [lng,lat]=f.geometry.coordinates, d=f.properties.description;
+    L.circleMarker([lat,lng],{renderer:baroRenderer,bubblingMouseEvents:false,radius:5,color:"#fff",weight:1,fillColor:"#7a1010",fillOpacity:.85})
+      .bindPopup(`<b>Baromètre 2025</b><br>Point noir signalé`+(d?`<br><i>« ${esc(d)} »</i>`:""))
+      .addTo(baroLayer);
+  });
+  baroLoaded = true;
+}
+$("#btnBaro").onclick = async ()=>{
+  const b=$("#btnBaro"), on=b.getAttribute("aria-pressed")!=="true";
+  if(on){
+    try{ if(!baroLoaded){ b.textContent="Chargement…"; await loadBaro(); } baroLayer.addTo(map); }
+    catch(e){ toast("Impossible de charger le baromètre"); b.textContent="📊 Baromètre 2025"; return; }
+    b.textContent="📊 Masquer le baromètre"; toast("Points noirs du Baromètre 2025 (FUB)");
+  } else { map.removeLayer(baroLayer); b.textContent="📊 Baromètre 2025"; }
+  b.setAttribute("aria-pressed", on);
+};
 
 /* ============ DIVERS ============ */
 let tt; function toast(m){ const t=$("#toast"); t.textContent=m; t.style.display="block"; clearTimeout(tt); tt=setTimeout(()=>t.style.display="none",2600); }
