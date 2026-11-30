@@ -76,7 +76,8 @@ export default defineNuxtConfig({
   nitro: {
     prerender: {
       routes: ['/sitemap.xml', '/data/map-counters.json'],
-      ignore: ['/carte-interactive?'],
+      // /carrefours/ est une page statique de public/ : ne pas la remplacer par une route Nuxt
+      ignore: ['/carte-interactive?', /\/carrefours\/?$/],
     },
   },
 
