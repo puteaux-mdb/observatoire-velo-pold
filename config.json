@@ -364,7 +364,7 @@
         "Nanterre"
       ],
       "logo": "/associations/collectif-velo-nanterre.png",
-      "link": "https://mdb-idf.org"
+      "link": "https://urlr.me/!mieux-se-deplacer-a-bicyclette"
     },
     {
       "name": "La Rustine de Nanterre",
@@ -389,7 +389,7 @@
         "Garches"
       ],
       "logo": "/associations/mdb-saint-cloud-garches.png",
-      "link": "https://mdb-idf.org"
+      "link": "https://urlr.me/!mieux-se-deplacer-a-bicyclette"
     },
     {
       "name": "Cyclonade – Suresnes à vélo",
@@ -405,7 +405,7 @@
         "Puteaux"
       ],
       "logo": "/associations/mdb-puteaux.png",
-      "link": "https://mdb-idf.org"
+      "link": "https://urlr.me/!mieux-se-deplacer-a-bicyclette"
     },
     {
       "name": "MDB Courbevoie",
@@ -413,7 +413,7 @@
         "Courbevoie"
       ],
       "logo": "/associations/mdb-courbevoie.png",
-      "link": "https://mdb-idf.org"
+      "link": "https://urlr.me/!mieux-se-deplacer-a-bicyclette"
     },
     {
       "name": "MDB La Garenne-Colombes",
@@ -421,7 +421,7 @@
         "La Garenne-Colombes"
       ],
       "logo": "/associations/mdb.png",
-      "link": "https://mdb-idf.org",
+      "link": "https://urlr.me/!mieux-se-deplacer-a-bicyclette",
       "enCreation": true
     },
     {
@@ -430,7 +430,7 @@
         "Neuilly-sur-Seine"
       ],
       "logo": "/associations/mdb-neuilly-a-velo.png",
-      "link": "https://mdb-idf.org"
+      "link": "https://urlr.me/!mieux-se-deplacer-a-bicyclette"
     },
     {
       "name": "MDB Vélo à Levallois",
@@ -438,7 +438,7 @@
         "Levallois-Perret"
       ],
       "logo": "/associations/mdb-velo-a-levallois.png",
-      "link": "https://mdb-idf.org"
+      "link": "https://urlr.me/!mieux-se-deplacer-a-bicyclette"
     },
     {
       "name": "Paris en Selle Levallois",
@@ -446,7 +446,7 @@
         "Levallois-Perret"
       ],
       "logo": "/associations/paris-en-selle-levallois.png",
-      "link": "https://mdb-idf.org"
+      "link": "https://urlr.me/!mieux-se-deplacer-a-bicyclette"
     },
     {
       "name": "MDB Vaucresson",
@@ -454,7 +454,7 @@
         "Vaucresson"
       ],
       "logo": "/associations/mdb.png",
-      "link": "https://mdb-idf.org",
+      "link": "https://urlr.me/!mieux-se-deplacer-a-bicyclette",
       "enCreation": true
     }
   ],
