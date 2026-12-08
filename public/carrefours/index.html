@@ -61,6 +61,9 @@
     background:var(--brand);color:#fff;border-radius:14px;padding:14px 16px;font-size:15px;font-weight:600;
     text-align:center;box-shadow:0 2px 12px rgba(0,0,0,.25)
   }
+  #hint.closed{background:#6c757d;cursor:default;user-select:none}
+  header p.context.merci{background:#e8f5ee;border-left-color:var(--brand);font-size:13px}
+  header p.context.merci a{color:var(--brand);font-weight:700}
   /* Bottom sheet */
   #sheet{
     position:fixed;z-index:1100;left:0;right:0;bottom:0;background:var(--bg);
@@ -107,15 +110,14 @@
 
 <header>
   <h1>🚲 Carrefours à vélo – Paris La Défense</h1>
-  <p class="context">L'établissement public <b>Paris La Défense</b> demande l'avis des cyclistes sur les carrefours dangereux, pour les traiter. Les associations vélo rassemblent vos signalements et les lui transmettent. <i>Site associatif, non officiel.</i></p>
-  <p>Touchez la carte dans la zone verte, là où c'est dangereux (ou bien fait).</p>
+  <p class="context merci"><b>MERCI POUR VOS CONTRIBUTIONS !</b> Les associations vélo les ont transmises à Paris La Défense.<br><a href="../#associations">Adhérer, c'est soutenir la mobilité vélo pendant un an !</a> <i>Site associatif, non officiel.</i></p>
   <p style="pointer-events:auto"><a href="../" style="color:#0f5132;font-weight:600">← Observatoire vélo POLD</a></p>
 </header>
 
 <button class="fab" id="btnOthers" type="button">👀 Voir les autres signalements</button>
 <button class="fab" id="btnLocate" type="button">📍 Je suis ici</button>
 <button class="fab" id="btnBaro" type="button" aria-pressed="false">📊 Baromètre 2025</button>
-<div id="hint">👆 Touchez la carte pour placer un point</div>
+<div id="hint" class="closed" aria-disabled="true">Consultation terminée le 08.12.2026</div>
 
 <form id="sheet" autocomplete="off">
   <div class="grab"></div>
@@ -152,7 +154,9 @@ const ENDPOINT = "https://script.google.com/macros/s/AKfycbyCvhXLRA-Ch9c7iW-PJ9-
 
 // Afficher les points des autres : "after" (après sa propre contribution — recommandé),
 // "always" (toujours visibles) ou "never" (jamais : collecte à l'aveugle).
-const SHOW_OTHERS = "after";
+const SHOW_OTHERS = "always";
+// Consultation close le 08.12.2026 : plus de nouveaux signalements, la carte reste consultable.
+const CONSULTATION_CLOSED = true;
 
 // Zone : Paris La Défense et ses abords (Puteaux, Courbevoie, Nanterre, La Garenne).
 // Périmètre officiel : OIN « La Défense Quartier d'affaires » (décret 2018-665), où PLD aménage et gère
@@ -248,6 +252,7 @@ function closeSheet(reset){
 }
 
 map.on("click", e=>{
+  if(CONSULTATION_CLOSED) return;
   if(!inZone(e.latlng)){ toast("Hors du périmètre Paris La Défense (zone verte)"); return; }
   openSheet(e.latlng);
 });
@@ -259,11 +264,12 @@ $("#btnLocate").onclick=()=>{
   navigator.geolocation.getCurrentPosition(p=>{
     const ll=L.latLng(p.coords.latitude,p.coords.longitude);
     if(!inZone(ll)) return toast("Vous êtes hors du périmètre Paris La Défense");
-    map.setView(ll,18); openSheet(ll);
+    map.setView(ll,18); if(!CONSULTATION_CLOSED) openSheet(ll);
   },()=>toast("Position refusée ou introuvable"),{enableHighAccuracy:true,timeout:10000});
 };
 
 sheet.onsubmit = async e=>{
+  if(CONSULTATION_CLOSED){ e.preventDefault(); return; }
   e.preventDefault();
   if(!state.type || !draft) return;
   if($("#website").value) return closeSheet(true); // pot de miel anti-robots
