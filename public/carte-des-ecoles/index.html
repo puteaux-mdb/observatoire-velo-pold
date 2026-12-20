@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Carte des secteurs scolaires – Puteaux</title>
+<link rel="icon" href="../favicon-32.png">
+<meta name="description" content="Écoles maternelles et élémentaires publiques de Puteaux et rues de leur secteur.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root{--ink:#1b1f24;--muted:#5c6670;--line:#e3e6ea;--brand:#0f5132}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink)}
+  #map{position:fixed;inset:0}
+  #panel{position:fixed;z-index:1000;top:10px;left:10px;width:330px;max-height:calc(100% - 20px);display:flex;flex-direction:column;
+    background:#fff;border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.22);overflow:hidden}
+  #panel header{padding:12px 14px 8px}
+  #panel h1{margin:0;font-size:17px;line-height:1.2}
+  #panel p.sub{margin:4px 0 0;font-size:12px;color:var(--muted)}
+  .tabs{display:flex;gap:6px;padding:0 14px 10px}
+  .tabs button{flex:1;border:1px solid var(--line);background:#f6f7f9;border-radius:8px;padding:8px 6px;font-size:14px;font-weight:600;cursor:pointer;color:var(--ink)}
+  .tabs button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+  .search{position:relative;padding:0 14px 10px}
+  .search input{width:100%;padding:9px 10px;border:1px solid #c9ced4;border-radius:8px;font-size:14px}
+  #sugg{position:absolute;left:14px;right:14px;top:40px;background:#fff;border:1px solid var(--line);border-radius:8px;
+    box-shadow:0 4px 12px rgba(0,0,0,.15);max-height:240px;overflow:auto;display:none;z-index:2}
+  #sugg div{padding:7px 10px;font-size:13px;cursor:pointer}
+  #sugg div:hover,#sugg div.on{background:#eef4f1}
+  #legend{overflow:auto;border-top:1px solid var(--line);padding:6px 6px 8px}
+  .item{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:13px}
+  .item:hover,.item.on{background:#f1f3f5}
+  .sw{flex:none;width:16px;height:16px;border-radius:4px;border:2px solid}
+  .item small{display:block;color:var(--muted);font-size:11px}
+  #panel footer{border-top:1px solid var(--line);padding:8px 14px 10px;font-size:11px;color:var(--muted);line-height:1.4}
+  #panel footer a{color:inherit}
+  #toggle{display:none}
+  .lbl{background:rgba(255,255,255,.88);border:0;box-shadow:none;border-radius:4px;padding:1px 5px;font-size:11px;font-weight:700}
+  .lbl:before{display:none}
+  .pop h3{margin:0 0 4px;font-size:14px}
+  .pop p{margin:2px 0;font-size:12.5px}
+  .pop .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+  @media (max-width:640px){
+    #panel{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:55%}
+    #panel.closed #legend,#panel.closed footer{display:none}
+    #toggle{display:block;position:absolute;right:10px;top:10px;border:0;background:none;font-size:13px;color:var(--brand);font-weight:600;cursor:pointer}
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<aside id="panel">
+  <header>
+    <button id="toggle" type="button">Masquer la liste</button>
+    <h1>Secteurs scolaires de Puteaux</h1>
+    <p class="sub">Écoles publiques et zone couverte par leur secteur</p>
+  </header>
+  <div class="tabs" role="group" aria-label="Niveau">
+    <button type="button" data-niv="maternelles" aria-pressed="true">Maternelles</button>
+    <button type="button" data-niv="elementaires" aria-pressed="false">Élémentaires</button>
+  </div>
+  <div class="search">
+    <input id="q" type="search" placeholder="Chercher une adresse (ex. 12 rue Voltaire)" autocomplete="off">
+    <div id="sugg" role="listbox"></div>
+  </div>
+  <div id="legend"></div>
+  <footer>
+    Secteurs relevés le <span id="releve"></span> sur le <a id="src" href="#" target="_blank" rel="noopener">site de la ville</a>.
+    Zones tracées à partir des adresses de la Base Adresse Nationale : elles sont indicatives, seul le service Enseignement de la ville
+    (01 46 92 93 30) fait foi. Là où deux couleurs se superposent, le site de la ville rattache les mêmes adresses à deux écoles.
+    Fond © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.
+  </footer>
+</aside>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map = L.map('map', {zoomControl: false}).setView([48.883, 2.238], 15);
+L.control.zoom({position: 'topright'}).addTo(map);
+L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '© contributeurs OpenStreetMap'
+}).addTo(map);
+
+let DATA, niv = 'maternelles', layers = {}, searchMarker = null;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim();
+
+function ecolesDe(a) {
+  const out = [];
+  for (const [n, code, lab] of [['maternelles', 'm', 'Maternelle'], ['elementaires', 'e', 'Élémentaire']])
+    for (const i of a[code]) out.push({lab, e: DATA.niveaux[n][i]});
+  return out;
+}
+
+function popupAdresse(a) {
+  const ec = ecolesDe(a);
+  let h = `<div class="pop"><h3>${esc(a.n ? a.n + ' ' : '')}${esc(a.v)}</h3>`;
+  if (!ec.length) h += '<p>Aucun secteur indiqué pour cette adresse sur le site de la ville.</p>';
+  for (const {lab, e} of ec)
+    h += `<p><span class="dot" style="background:${e.couleur}"></span><b>${lab} :</b> ${esc(e.nom)}</p>`;
+  return h + '</div>';
+}
+
+function popupEcole(e) {
+  return `<div class="pop"><h3>${esc(niv === 'maternelles' ? 'École maternelle' : 'École élémentaire')} ${esc(e.nom)}</h3>
+    <p>${esc(e.adresse_ecole || '')}</p><p>Tél. <a href="tel:${e.tel.replace(/ /g, '')}">${esc(e.tel)}</a></p>
+    <p>${e.adresses} adresses dans le secteur</p></div>`;
+}
+
+function build(n) {
+  const g = L.layerGroup();
+  DATA.niveaux[n].forEach((e, i) => {
+    const zone = L.geoJSON(e.zone, {style: {color: e.couleur, weight: 1.5, fillColor: e.couleur, fillOpacity: .28}});
+    zone.on('click', ev => clickAt(ev.latlng));
+    const mk = L.circleMarker(e.position, {radius: 9, color: '#fff', weight: 2.5, fillColor: e.couleur, fillOpacity: 1})
+      .bindPopup(() => popupEcole(e))
+      .bindTooltip(e.nom, {permanent: true, direction: 'right', offset: [9, 0], className: 'lbl'});
+    e._zone = zone; e._mk = mk;
+    g.addLayer(zone); g.addLayer(mk);
+  });
+  return g;
+}
+
+function show(n) {
+  niv = n;
+  Object.values(layers).forEach(l => map.removeLayer(l));
+  layers[n] = layers[n] || build(n);
+  layers[n].addTo(map);
+  DATA.niveaux[n].forEach(e => e._mk.bringToFront());
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.niv === n));
+  const lg = document.getElementById('legend');
+  lg.innerHTML = '';
+  DATA.niveaux[n].forEach(e => {
+    const d = document.createElement('div');
+    d.className = 'item';
+    d.innerHTML = `<span class="sw" style="background:${e.couleur}55;border-color:${e.couleur}"></span>
+      <span>${esc(e.nom)}<small>${esc(e.adresse_ecole || '')} · ${esc(e.tel)}</small></span>`;
+    d.onmouseenter = () => highlight(e, true);
+    d.onmouseleave = () => highlight(e, false);
+    d.onclick = () => { map.fitBounds(e._zone.getBounds().extend(e.position), {padding: [40, 40]}); e._mk.openPopup(); };
+    lg.appendChild(d);
+  });
+  if (location.hash !== '#' + n) history.replaceState(null, '', '#' + n);
+}
+
+function highlight(e, on) {
+  DATA.niveaux[niv].forEach(o => o._zone.setStyle({fillOpacity: on ? (o === e ? .55 : .08) : .28, weight: on && o === e ? 3 : 1.5}));
+}
+
+function nearest(latlng) {
+  let best = null, bd = Infinity;
+  for (const a of DATA.adresses) {
+    const d = map.distance(latlng, [a.y, a.x]);
+    if (d < bd) { bd = d; best = a; }
+  }
+  return {a: best, d: bd};
+}
+
+function clickAt(latlng) {
+  const {a, d} = nearest(latlng);
+  if (!a || d > 80) return;
+  L.popup().setLatLng(latlng).setContent(`<div class="pop"><p style="color:#5c6670">Adresse la plus proche</p></div>` + popupAdresse(a)).openOn(map);
+}
+map.on('click', ev => clickAt(ev.latlng));
+
+// Recherche d'adresse
+const q = document.getElementById('q'), sugg = document.getElementById('sugg');
+let hits = [], sel = -1;
+function goTo(a) {
+  sugg.style.display = 'none';
+  q.value = (a.n ? a.n + ' ' : '') + a.v;
+  if (searchMarker) map.removeLayer(searchMarker);
+  searchMarker = L.marker([a.y, a.x]).addTo(map).bindPopup(popupAdresse(a)).openPopup();
+  map.setView([a.y, a.x], 17);
+}
+q.addEventListener('input', () => {
+  const t = norm(q.value);
+  sel = -1;
+  if (t.length < 2) { sugg.style.display = 'none'; return; }
+  const m = t.match(/^(\d+\s*(?:bis|ter)?)\s+(.*)$/);
+  const numQ = m ? m[1].replace(/\s/g, '') : null, words = (m ? m[2] : t).split(' ');
+  hits = DATA.adresses.filter(a => {
+    const v = a._nv || (a._nv = norm(a.v));
+    if (!words.every(w => v.includes(w))) return false;
+    return numQ ? norm(a.n).startsWith(numQ) : true;
+  });
+  if (!numQ) { // une ligne par voie
+    const seen = new Set(); hits = hits.filter(a => !seen.has(a.v) && seen.add(a.v));
+  }
+  const score = a => words.filter(w => (' ' + a._nv + ' ').includes(' ' + w + ' ')).length;
+  hits.sort((x, y) => score(y) - score(x));
+  hits = hits.slice(0, 30);
+  sugg.innerHTML = hits.length ? hits.map((a, i) =>
+    `<div data-i="${i}"${numQ ? ' data-adr="1"' : ''}>${numQ ? esc(a.n) + ' ' : ''}${esc(a.v)}</div>`).join('')
+    : '<div style="color:#5c6670;cursor:default">Aucune adresse trouvée à Puteaux</div>';
+  sugg.style.display = 'block';
+});
+function listVoie(v) {
+  // liste tous les numéros d'une voie
+  hits = DATA.adresses.filter(x => x.v === v);
+  sel = -1;
+  sugg.innerHTML = hits.map((a, i) => `<div data-i="${i}" data-adr="1">${esc(a.n || '(sans numéro)')} ${esc(a.v)}</div>`).join('');
+  sugg.style.display = 'block';
+  map.fitBounds(hits.map(x => [x.y, x.x]), {padding: [60, 60], maxZoom: 17});
+}
+sugg.addEventListener('click', ev => {
+  const d = ev.target.closest('div[data-i]'); if (!d) return;
+  const a = hits[+d.dataset.i];
+  if (d.dataset.adr) goTo(a); else { q.value = a.v; listVoie(a.v); q.focus(); }
+});
+q.addEventListener('keydown', ev => {
+  const items = sugg.querySelectorAll('div[data-i]');
+  if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+    ev.preventDefault(); if (!items.length) return;
+    sel = (sel + (ev.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length;
+    items.forEach((d, i) => d.classList.toggle('on', i === sel));
+    items[sel].scrollIntoView({block: 'nearest'});
+  } else if (ev.key === 'Enter') {
+    const it = items[sel >= 0 ? sel : 0]; if (it) it.click();
+  } else if (ev.key === 'Escape') sugg.style.display = 'none';
+});
+
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => show(b.dataset.niv));
+const panel = document.getElementById('panel'), tg = document.getElementById('toggle');
+tg.onclick = () => { panel.classList.toggle('closed'); tg.textContent = panel.classList.contains('closed') ? 'Afficher la liste' : 'Masquer la liste'; };
+
+fetch('secteurs-puteaux.json').then(r => r.json()).then(d => {
+  DATA = d;
+  document.getElementById('releve').textContent = new Date(d.releve).toLocaleDateString('fr-FR');
+  document.getElementById('src').href = d.source;
+  show(location.hash === '#elementaires' ? 'elementaires' : 'maternelles');
+  const all = L.featureGroup(Object.values(d.niveaux).flat().map(e => L.geoJSON(e.zone)));
+  map.fitBounds(all.getBounds(), {paddingTopLeft: [innerWidth > 640 ? 350 : 10, 10], paddingBottomRight: [10, innerWidth > 640 ? 10 : innerHeight * .4]});
+});
+window.addEventListener('hashchange', () => show(location.hash === '#elementaires' ? 'elementaires' : 'maternelles'));
+</script>
+</body>
+</html>
