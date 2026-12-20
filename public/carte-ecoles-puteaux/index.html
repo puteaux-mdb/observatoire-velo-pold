@@ -74,7 +74,7 @@
 <script>
 const map = L.map('map', {zoomControl: false}).setView([48.883, 2.238], 15);
 L.control.zoom({position: 'topright'}).addTo(map);
-L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19, attribution: '© contributeurs OpenStreetMap'
 }).addTo(map);
 
